@@ -19,14 +19,14 @@
   },
   "spawn": {
     "x": 4.0,
-    "y": 0.4,
+    "y": 0.5,
     "heading": 0.0
   },
   "objects": [
     {
       "kind": "stop",
       "x": 5.5,
-      "y": 0.65,
+      "y": 1.0,
       "heading": 180,
       "state": "red",
       "automatic": false,
@@ -35,7 +35,7 @@
     {
       "kind": "pedestrian",
       "x": 6.2,
-      "y": 0.65,
+      "y": 1.0,
       "heading": 180,
       "state": "red",
       "automatic": false,
@@ -44,7 +44,7 @@
     {
       "kind": "traffic_light",
       "x": 6.8,
-      "y": 0.65,
+      "y": 1.0,
       "heading": 180,
       "state": "red",
       "automatic": true,

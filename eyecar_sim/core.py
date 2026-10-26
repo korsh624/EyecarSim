@@ -76,7 +76,7 @@ class Simulator:
             raise ValueError('Cannot read track texture')
         return texture
 
-    def reset(self, x=4.0, y=0.40, heading=0.0):
+    def reset(self, x=4.0, y=0.50, heading=0.0):
         self.x, self.y, self.heading = float(x), float(y), float(heading)
         self.speed = 0.0
         self.pwm, self.angle, self.led = 1500, 90, False
