@@ -1,6 +1,7 @@
 import argparse
 import importlib.util
 import math
+import time
 from pathlib import Path
 
 import cv2
@@ -16,10 +17,20 @@ def main():
     parser.add_argument('--controller', type=Path, help='Python module with update(robot, camera, dt)')
     parser.add_argument('--headless', type=int, metavar='STEPS', help='Run without a window')
     parser.add_argument('--screenshot', type=Path, help='Save GUI frame and exit')
+    parser.add_argument('--server', action='store_true', help='Enable standalone script API on localhost')
+    parser.add_argument('--port', type=int, default=8765)
     args = parser.parse_args()
+    if args.server and args.controller:
+        parser.error('Use --server or --controller, not both')
     sim = Simulator()
     if args.scene.exists(): sim.load(args.scene)
     robot, camera = Arduino(simulator=sim), VideoCapture(sim)
+    server = None
+    if args.server:
+        from .remote import RemoteServer
+        server = RemoteServer(args.port)
+        server.publish(sim,sim.camera())
+        print(f'Python API: http://127.0.0.1:{server.port} — waiting for RobotClient',flush=True)
     controller = None
     if args.controller:
         spec = importlib.util.spec_from_file_location('user_controller',args.controller.resolve())
@@ -27,12 +38,20 @@ def main():
         spec.loader.exec_module(controller)
     if args.headless is not None:
         try:
-            for _ in range(args.headless):
+            count = 0
+            while count < args.headless or (server and args.headless == 0):
+                started = time.monotonic()
+                if server: server.tick(robot)
                 if controller: controller.update(robot,camera,1/30)
                 sim.step(1/30)
+                if server:
+                    server.publish(sim,sim.camera())
+                    time.sleep(max(0,1/30-(time.monotonic()-started)))
+                count += 1
             print(sim.telemetry())
         finally:
             robot.close(); camera.release()
+            if server: server.close()
         return
     pg.init()
     screen = pg.display.set_mode((1320,850))
@@ -46,6 +65,7 @@ def main():
     selected, heading = 'robot', 180
     active = None
     message = 'Выберите объект и щёлкните по карте. Правая кнопка — удалить.'
+    if server: message = f'API http://127.0.0.1:{server.port} · запустите отдельный Python-скрипт · Tab вернуть ручное управление'
     map_rect = pg.Rect(24,110,800,600)
     names = ['Робот','STOP','Уступи','Главная','20 км/ч','Переход','Въезд запрещён','Светофор']
     tools = ['robot']+list(KINDS)
@@ -82,6 +102,8 @@ def main():
                     elif event.key == pg.K_SPACE:
                         paused = not paused
                     elif event.key == pg.K_TAB:
+                        if server and server.owner:
+                            server.owner = None
                         manual = not manual if controller else True
                         robot.stop()
                     elif event.key == pg.K_r: sim.reset()
@@ -103,8 +125,11 @@ def main():
                         target.mkdir(parents=True,exist_ok=True)
                         name = target/f'frame_{sim.time:.3f}.png'
                         cv2.imwrite(str(name),sim.camera()); message = 'Кадр сохранён: '+name.name
+            if server: server.tick(robot,paused)
             if not paused:
-                if manual:
+                if server and server.owner:
+                    pass  # The connected script owns PWM and steering.
+                elif manual:
                     keys = pg.key.get_pressed()
                     robot.set_speed(1770 if keys[pg.K_UP] else 1230 if keys[pg.K_DOWN] else 1500)
                     robot.set_angle(120 if keys[pg.K_LEFT] else 60 if keys[pg.K_RIGHT] else 90)
@@ -147,9 +172,11 @@ def main():
             pg.draw.rect(screen,(46,60,78),map_rect,1)
             text('КАМЕРА РОБОТА · BGR / OpenCV',(848,111),(86,224,192))
             frame = sim.camera()
+            if server: server.publish(sim,frame,paused)
             screen.blit(pg.transform.smoothscale(surface(frame),(448,336)),(848,143))
             text('ТЕЛЕМЕТРИЯ',(848,496),(86,224,192))
-            lines = [f'Режим: {"РУЧНОЙ" if manual else "PYTHON АЛГОРИТМ"}  {"ПАУЗА" if paused else ""}',
+            mode = 'ВНЕШНИЙ СКРИПТ' if server and server.owner else 'РУЧНОЙ' if manual else 'PYTHON АЛГОРИТМ'
+            lines = [f'Режим: {mode}  {"ПАУЗА" if paused else ""}',
                      f'X {sim.x:.2f} м    Y {sim.y:.2f} м    Курс {math.degrees(sim.heading):.0f}°',
                      f'Скорость {sim.speed:+.2f} м/с   PWM {sim.pwm}',
                      f'Руль {sim.angle}°   Энкодер {sim.telemetry()["encoder"]}',
@@ -167,6 +194,7 @@ def main():
                 pg.image.save(screen,str(args.screenshot)); running = False
     finally:
         robot.close(); camera.release(); pg.quit()
+        if server: server.close()
 
 
 if __name__ == '__main__':
