@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "config": {
+    "width": 8.0,
+    "height": 6.0,
+    "wheelbase": 0.26,
+    "length": 0.38,
+    "body_width": 0.24,
+    "max_speed": 2.0,
+    "acceleration": 2.0,
+    "pulses_per_meter": 100.0,
+    "steering_sign": -1.0,
+    "camera_height": 0.32,
+    "camera_pitch": 18.0,
+    "camera_fov": 75.0,
+    "camera_width": 640,
+    "camera_rows": 480,
+    "noise": 0.0
+  },
+  "spawn": {
+    "x": 4.0,
+    "y": 0.4,
+    "heading": 0.0
+  },
+  "objects": [
+    {
+      "kind": "stop",
+      "x": 5.5,
+      "y": 0.65,
+      "heading": 180,
+      "state": "red",
+      "automatic": false,
+      "phase": 0.0
+    },
+    {
+      "kind": "pedestrian",
+      "x": 6.2,
+      "y": 0.65,
+      "heading": 180,
+      "state": "red",
+      "automatic": false,
+      "phase": 0.0
+    },
+    {
+      "kind": "traffic_light",
+      "x": 6.8,
+      "y": 0.65,
+      "heading": 180,
+      "state": "red",
+      "automatic": true,
+      "phase": 0.0
+    }
+  ]
+}

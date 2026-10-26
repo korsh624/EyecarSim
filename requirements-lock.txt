@@ -1,0 +1,4 @@
+numpy==2.5.4
+opencv-python==5.0.0.93
+pygame==2.6.1
+PyMuPDF==1.26.7
